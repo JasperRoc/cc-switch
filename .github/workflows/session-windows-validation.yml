@@ -11,7 +11,6 @@ jobs:
     runs-on: windows-2025
     env:
       CARGO_PROFILE_DEV_DEBUG: 0
-      CC_SWITCH_TEST_HOME: ${{ runner.temp }}/cc-switch-session-tests
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
@@ -25,7 +24,9 @@ jobs:
       - name: Prepare isolated directories
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist, $env:CC_SWITCH_TEST_HOME | Out-Null
+          $testHome = Join-Path $env:RUNNER_TEMP "cc-switch-session-tests"
+          New-Item -ItemType Directory -Force dist, $testHome | Out-Null
+          "CC_SWITCH_TEST_HOME=$testHome" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           try { Add-MpPreference -ExclusionPath "${{ github.workspace }}\src-tauri\target", "$env:USERPROFILE\.cargo" } catch { Write-Warning "Defender exclusions unavailable" }
       - name: Session sync tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib services::session_sync -- --test-threads=1
