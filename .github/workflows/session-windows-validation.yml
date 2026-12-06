@@ -1,0 +1,33 @@
+name: Session Windows validation
+on:
+  push:
+    branches: [codex/session-windows-check]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sessions:
+    name: Session sync on Windows
+    runs-on: windows-2025
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CC_SWITCH_TEST_HOME: ${{ runner.temp }}/cc-switch-session-tests
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.95.0'
+          components: clippy
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          workspaces: src-tauri -> target
+          shared-key: session-windows-validation
+      - name: Prepare isolated directories
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist, $env:CC_SWITCH_TEST_HOME | Out-Null
+          try { Add-MpPreference -ExclusionPath "${{ github.workspace }}\src-tauri\target", "$env:USERPROFILE\.cargo" } catch { Write-Warning "Defender exclusions unavailable" }
+      - name: Session sync tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib services::session_sync -- --test-threads=1
+      - name: Clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
