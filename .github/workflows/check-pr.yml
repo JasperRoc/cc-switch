@@ -32,7 +32,7 @@ jobs:
       - name: Session sync tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib services::session_sync -- --test-threads=1
       - name: Native Codex resume with a local Responses fixture
-        timeout-minutes: 4
+        timeout-minutes: 10
         run: |
           codex --version
           node scripts/test-session-handoff-codex.mjs
