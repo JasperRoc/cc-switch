@@ -1,0 +1,38 @@
+name: Windows session resume
+on:
+  push:
+    branches: [codex/check-native-session-1213]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.95.0'
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          workspaces: src-tauri -> target
+          shared-key: session-windows-validation
+      - name: Prepare isolated test
+        shell: pwsh
+        run: |
+          $homeDir = Join-Path $env:RUNNER_TEMP "session-tests"
+          New-Item -ItemType Directory -Force dist, $homeDir | Out-Null
+          "CC_SWITCH_TEST_HOME=$homeDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $cli = Join-Path $homeDir 'codex.exe'
+          Invoke-WebRequest 'https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-x86_64-pc-windows-msvc.exe' -OutFile $cli
+          if ((Get-FileHash $cli).Hash -ne '93964f27dbf1e66e88abb933a8dc31e8e8985228ed3a12d001edff8753d082c2') { throw 'Codex checksum failed' }
+          $homeDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Session sync tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib services::session_sync -- --test-threads=1
+      - name: Native Codex resume with a local Responses fixture
+        timeout-minutes: 4
+        run: |
+          codex --version
+          node scripts/test-session-handoff-codex.mjs
